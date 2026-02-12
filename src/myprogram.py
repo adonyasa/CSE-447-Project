@@ -5,16 +5,23 @@ import random
 from argparse import ArgumentParser, ArgumentDefaultsHelpFormatter
 
 
+
 class MyModel:
     """
     This is a starter model to get you started. Feel free to modify this file.
     """
 
+    def __init__(self, n=3):
+        self.n = n
+        self.ctx_counts = {}
+        self.uni_counts = {}
+
     @classmethod
     def load_training_data(cls):
         # your code here
-        # this particular model doesn't train
-        return []
+        path = os.path.join("data", "train.txt")
+        with open(path, "r", encoding="utf-8", errors="ignore") as f:
+            return [f.read()]
 
     @classmethod
     def load_test_data(cls, fname):
@@ -28,37 +35,92 @@ class MyModel:
 
     @classmethod
     def write_pred(cls, preds, fname):
-        with open(fname, 'wt') as f:
+        with open(fname, "wt") as f:
             for p in preds:
-                f.write('{}\n'.format(p))
+                f.write("{}\n".format(p))
 
     def run_train(self, data, work_dir):
         # your code here
-        pass
+        from collections import defaultdict
+
+        n = self.n
+        ctx = defaultdict(lambda: defaultdict(int))
+        uni = defaultdict(int)
+
+        for text in data:
+            if not text:
+                continue
+
+            for ch in text:
+                uni[ch] += 1
+
+            if len(text) < n + 1:
+                continue
+
+            for i in range(n, len(text)):
+                key = text[i - n:i]
+                nxt = text[i]
+                ctx[key][nxt] += 1
+
+        self.uni_counts = dict(uni)
+        self.ctx_counts = {k: dict(v) for k, v in ctx.items()}
+
+    def _top3(self, counts_dict):
+        items = list(counts_dict.items())
+        items.sort(key=lambda x: (-x[1], x[0]))
+        out = [ch for ch, _ in items[:3]]
+        if not out:
+            return "eee"
+        while len(out) < 3:
+            out.append(out[-1])
+        return "".join(out[:3])
 
     def run_pred(self, data):
         # your code here
         preds = []
-        all_chars = string.ascii_letters
+
+        if not self.uni_counts:
+            all_chars = string.ascii_letters
+            for _ in data:
+                preds.append("".join(random.choice(all_chars) for _ in range(3)))
+            return preds
+
+        fallback = self._top3(self.uni_counts)
+
         for inp in data:
-            # this model just predicts a random character each time
-            top_guesses = [random.choice(all_chars) for _ in range(3)]
-            preds.append(''.join(top_guesses))
+            if len(inp) >= self.n:
+                key = inp[-self.n:]
+                if key in self.ctx_counts:
+                    preds.append(self._top3(self.ctx_counts[key]))
+                    continue
+            preds.append(fallback)
+
         return preds
 
     def save(self, work_dir):
         # your code here
-        # this particular model has nothing to save, but for demonstration purposes we will save a blank file
-        with open(os.path.join(work_dir, 'model.checkpoint'), 'wt') as f:
-            f.write('dummy save')
+        import json
+
+        obj = {
+            "n": self.n,
+            "uni_counts": self.uni_counts,
+            "ctx_counts": self.ctx_counts,
+        }
+        with open(os.path.join(work_dir, "model.checkpoint"), "w", encoding="utf-8") as f:
+            json.dump(obj, f)
 
     @classmethod
     def load(cls, work_dir):
         # your code here
-        # this particular model has nothing to load, but for demonstration purposes we will load a blank file
-        with open(os.path.join(work_dir, 'model.checkpoint')) as f:
-            dummy_save = f.read()
-        return MyModel()
+        import json
+
+        with open(os.path.join(work_dir, "model.checkpoint"), "r", encoding="utf-8") as f:
+            obj = json.load(f)
+
+        m = MyModel(n=obj.get("n", 3))
+        m.uni_counts = obj.get("uni_counts", {})
+        m.ctx_counts = obj.get("ctx_counts", {})
+        return m
 
 
 if __name__ == '__main__':

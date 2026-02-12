@@ -1,0 +1,3 @@
+Program runs to spec; we’ll measure error and processing time (and report them back to you along with your rank among teams in the class on both measurements).
+Graded only on turning in the program on time and running to spec
+Your team will get a bonus point if your system is on the Pareto frontier (i.e., there may be systems with lower error or lower processing time than yours, but no system with both).
