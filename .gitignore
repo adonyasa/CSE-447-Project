@@ -1,5 +1,8 @@
-*.py[cod]
-work/
+__pycache__/
+*.pyc
+.DS_Store
 output/
-submit/
-submit.zip
+work/
+*.checkpoint
+
+
